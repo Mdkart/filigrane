@@ -477,3 +477,50 @@ body.avec-docs .entete h1 { font-size: 22px; }
 @media (min-width: 700px) and (min-height: 500px) and (orientation: portrait) { .apercu { min-height: 0; } }
 @media (max-height: 499px) { .apercu canvas { max-height: calc(100vh - 100px); width: auto; } }
 .champ input:placeholder-shown { text-overflow: ellipsis; }
+
+/* Aperçu : un appui agrandit ; balayer au doigt change de page (le défilement vertical reste) */
+.apercu canvas:not(.comparer) { cursor: zoom-in; touch-action: pan-y pinch-zoom; }
+
+/* Page en plein écran */
+#zoom {
+  width: 100%; max-width: none; height: 100vh; max-height: none; margin: 0; overflow: hidden;
+  background: var(--fond); overscroll-behavior: contain;
+}
+@supports (height: 100dvh) { #zoom { height: 100dvh; } }
+#zoom[open] { display: flex; flex-direction: column; }
+.zoom-barre {
+  display: flex; align-items: center; gap: 8px; min-height: 52px; flex: none; position: relative; z-index: 1;
+  padding: env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  background: var(--barre); border-bottom: 0.5px solid var(--separateur);
+}
+.zoom-barre #zoom-num { margin-right: auto; font-size: 15px; color: var(--secondaire); font-variant-numeric: tabular-nums; }
+.zoom-barre .calcul { position: static; }
+.zoom-barre button { border: 0; background: none; color: var(--accent); min-width: 44px; min-height: 44px; cursor: pointer; }
+#zoom-plus, #zoom-moins { font-size: 24px; }
+#zoom-fermer { font-weight: 600; }
+.zoom-cadre {
+  flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab;
+}
+.zoom-cadre:active { cursor: grabbing; }
+.zoom-cadre canvas { flex: none; background: #fff; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18); }
+@media (pointer: coarse) { #zoom-plus, #zoom-moins { display: none; } }  /* au doigt, on pince */
+
+/* Résultats : deuxième bouton, plus discret */
+.principal.secondaire { background: var(--champ); color: var(--accent); }
+.feuille #tout-enregistrer { margin-top: 10px; }
+.principal[hidden] { display: none; }
+
+/* Planche : glisser une page */
+.planche button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.planche img { pointer-events: none; }
+.planche .glissee { opacity: 0.35; }
+.planche .avant-ici::before, .planche .apres-ici::before {
+  content: ""; position: absolute; top: 4px; bottom: 4px; width: 4px; border-radius: 2px; background: var(--accent);
+}
+.planche .avant-ici::before { left: -9px; }
+.planche .apres-ici::before { right: -9px; }
+.fantome {
+  position: fixed; top: 0; left: 0; z-index: 20; max-width: 110px; max-height: 150px; pointer-events: none; opacity: 0.9;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); background: #fff;
+}

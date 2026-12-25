@@ -1,18 +1,19 @@
 // app.js — interface de la version web de Filigrane (même logique que l'app Mac 3.5) : envoi, réglages,
 // aperçu (avant / après), estimation de la taille, Filigraner. Fichiers à produire : lots.js ; planche des
-// pages : planche.js ; état partagé : etat.js.
+// pages : planche.js ; plein écran : zoom.js ; état partagé : etat.js.
 
 import {
   A4, reglagesParDefaut, phrase, rendrePage, alerte, liberer, SURCOUT_PAGE, SURCOUT_FIXE, EXPOSANT,
 } from './moteur.js';
 import { apercu as filigranerApercu, produire } from './calcul.js';
 import {
-  $, FORCES, TAILLES, ecrire, etat, pret, estRV, pagesLot, cleLot, lotAffiche, nomFichier,
+  $, FORCES, TAILLES, ecrire, etat, pret, estRV, pagesLot, nbPagesLot, cleLot, lotAffiche, nomFichier,
 } from './etat.js';
 import {
   ajouter, modifierLots, reunir, separer, retirerDocs, quitterSelection, rvCoche, afficherLots, lien,
 } from './lots.js';
-import { pivoter, retirerOuRemettre, deplacerPage, afficherPlanche, choisirVue } from './planche.js';
+import { pivoter, retirerOuRemettre, deplacerPage, afficherPlanche, choisirVue, brancherPlanche } from './planche.js';
+import { ouvrirZoom, brancherZoom } from './zoom.js';
 
 const tactile = matchMedia('(pointer: coarse)').matches;
 const mac = /Mac/.test(navigator.platform);
@@ -165,6 +166,7 @@ export function majInterface() {
   $('planche').hidden = !pages;
   $('outils-pages').hidden = !pages;
   $('comparer').hidden = pages;
+  $('agrandir').hidden = pages;
   $('pages').hidden = pages || $('pages').hidden;
   if (pages) $('alerte').hidden = true;
   $('comparer').setAttribute('aria-pressed', String(etat.comparer));
@@ -173,7 +175,8 @@ export function majInterface() {
   if (pages) afficherPlanche();
   $('note-apercu').textContent = !avecDocs ? 'Aperçu sur un document d’exemple. Ajoute un document pour voir le tien.'
     : pages ? (estRV(lotAffiche()) ? 'Recto + verso : seule la 1re page de chaque document est utilisée.'
-      : `Touche une page puis : pivoter, déplacer, retirer. ${tactile ? 'Touche-la deux fois' : 'Double-clic'} : la page filigranée.`)
+      : tactile ? 'Maintiens une page puis glisse-la pour changer l’ordre. Touche-la pour la pivoter ou la retirer, deux fois pour la voir filigranée.'
+        : 'Glisse une page pour changer l’ordre. Clique dessus pour la pivoter ou la retirer ; double-clic : la page filigranée.')
     : etat.comparer ? 'Fais glisser la ligne : l’original à gauche, le filigrane à droite.' : '';
   $('note-apercu').hidden = !$('note-apercu').textContent;
 
@@ -294,10 +297,37 @@ async function calculerApercu() {
   }
   etat.estimation = lot && pret(lot) ? { tailles: r.tailles, dpi, nb: liste.length } : null;
   majTaille();
-  $('pages').hidden = liste.length < 2;
-  $('page-num').textContent = `Page ${etat.page + 1} sur ${liste.length}`;
+  majPages(liste.length);
+}
+
+function majPages(n) {
+  $('pages').hidden = n < 2;
+  $('page-num').textContent = `Page ${etat.page + 1} sur ${n}`;
   $('page-prec').disabled = etat.page === 0;
-  $('page-suiv').disabled = etat.page >= liste.length - 1;
+  $('page-suiv').disabled = etat.page >= n - 1;
+}
+
+/** Page précédente (−1) ou suivante (+1) de l'aperçu ; faux s'il n'y en a pas. */
+function changerPage(sens) {
+  const lot = lotAffiche();
+  const n = lot && pret(lot) ? nbPagesLot(lot) : 1;
+  const p = Math.max(0, Math.min(n - 1, etat.page + sens));
+  if (p === etat.page) return false;
+  etat.page = p;
+  majPages(n);
+  demanderApercu();
+  return true;
+}
+
+function agrandir() {
+  const lot = lotAffiche();
+  const liste = () => (lot && pret(lot) ? pagesLot(lot) : [exemple]);
+  ouvrirZoom({
+    page: () => liste()[etat.page],
+    texte: texteFiligrane,
+    changer: changerPage,
+    titre: () => (liste().length > 1 ? `Page ${etat.page + 1} sur ${liste().length}` : ''),
+  }, filigranee);
 }
 
 /** Dessine l'aperçu ; en mode Comparer, l'original à gauche de la ligne. */
@@ -415,9 +445,27 @@ function montrerResultats(resultats, cible) {
   const partage = !!navigator.canShare?.({ files: fichiers });
   $('tout-partager').hidden = !partage;
   $('tout-partager').textContent = fichiers.length > 1 ? 'Tout partager' : 'Partager';
-  $('note-resultats').textContent = (partage ? 'Partager : Mail, Messages, AirDrop, Fichiers… ' : 'Enregistrer télécharge le PDF. ')
+  // plusieurs fichiers : tout enregistrer d'un coup (ordinateur, ou navigateur qui ne sait pas partager)
+  const tout = $('tout-enregistrer');
+  tout.hidden = fichiers.length < 2 || (tactile && partage);
+  tout.classList.toggle('secondaire', partage);
+  $('note-resultats').textContent = (partage ? 'Partager : Mail, Messages, AirDrop, Fichiers… ' : (fichiers.length > 1 ? 'Enregistrer télécharge les PDF (le navigateur peut demander d’autoriser plusieurs téléchargements). ' : 'Enregistrer télécharge le PDF. '))
     + 'Rien n’a été envoyé jusqu’ici. Les documents restent dans la liste : change le destinataire pour un autre envoi.';
   $('resultats').showModal();
+}
+
+/** Télécharge tous les PDF, l'un après l'autre (le navigateur en perd s'ils partent ensemble). */
+async function toutEnregistrer() {
+  const b = $('tout-enregistrer');
+  b.disabled = true;
+  for (const r of [...etat.resultats]) {
+    const a = document.createElement('a');
+    a.href = r.url;
+    a.download = r.nom;
+    a.click();
+    await new Promise(ok => setTimeout(ok, 400));
+  }
+  b.disabled = false;
 }
 
 async function partagerFichiers(fichiers) {
@@ -450,7 +498,7 @@ function brancher() {
   let collees = 0;
   addEventListener('paste', e => {
     const fichiers = [...(e.clipboardData?.files ?? [])];
-    if (!fichiers.length || etat.traitement) return;
+    if (!fichiers.length || etat.traitement || $('zoom').open) return;
     if (e.target.matches?.('input') && e.clipboardData.types.includes('text/plain')) return;
     e.preventDefault();
     ajouter(fichiers.map(f => (f.name === 'image.png' ? new File([f], `image-collee-${++collees}.png`, { type: f.type }) : f)));
@@ -458,7 +506,7 @@ function brancher() {
 
   // clavier : ⌘↩ / Ctrl+Entrée = Filigraner ; ← → = page précédente / suivante de l'aperçu
   addEventListener('keydown', e => {
-    if (e.repeat && e.key === 'Enter' || $('resultats').open) return;
+    if (e.repeat && e.key === 'Enter' || $('resultats').open || $('zoom').open) return;
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
       if (!etat.traitement && !$('filigraner').disabled) filigraner();  // pendant le calcul, le bouton annule
@@ -467,7 +515,7 @@ function brancher() {
     if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target.matches?.('input, select')) return;
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !$('pages').hidden) {
       e.preventDefault();
-      $(e.key === 'ArrowLeft' ? 'page-prec' : 'page-suiv').click();
+      changerPage(e.key === 'ArrowLeft' ? -1 : 1);
     }
   });
   if (!tactile) {
@@ -579,17 +627,36 @@ function brancher() {
   $('apercu').addEventListener('pointermove', e => { if (glisse) suivre(e); });
   $('apercu').addEventListener('pointerup', () => { glisse = false; });
   $('apercu').addEventListener('pointercancel', () => { glisse = false; });
+  // hors Comparer : un appui agrandit la page, un balayage (au doigt) change de page
+  let appui = null, balaye = false;
+  $('apercu').addEventListener('pointerdown', e => {
+    balaye = false;
+    appui = !etat.comparer && e.isPrimary && e.pointerType !== 'mouse' ? { x: e.clientX, y: e.clientY } : null;
+  });
+  $('apercu').addEventListener('pointercancel', () => { appui = null; });
+  $('apercu').addEventListener('pointerup', e => {
+    if (!appui || !e.isPrimary) return;
+    const dx = e.clientX - appui.x, dy = e.clientY - appui.y;
+    appui = null;
+    balaye = Math.hypot(dx, dy) > 10;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) changerPage(dx < 0 ? 1 : -1);
+  });
+  $('apercu').addEventListener('click', () => { if (!etat.comparer && !balaye) agrandir(); });
+  $('agrandir').addEventListener('click', agrandir);
+  brancherZoom();
+  brancherPlanche();
   $('pivoter-g').addEventListener('click', () => pivoter(-1));
   $('pivoter-d').addEventListener('click', () => pivoter(1));
   $('avant').addEventListener('click', () => deplacerPage(-1));
   $('apres').addEventListener('click', () => deplacerPage(1));
   $('retirer-page').addEventListener('click', retirerOuRemettre);
   $('tirage').addEventListener('click', () => { etat.graine = (Math.random() * 4294967296) >>> 0; demanderApercu(); });
-  $('page-prec').addEventListener('click', () => { etat.page--; demanderApercu(); });
-  $('page-suiv').addEventListener('click', () => { etat.page++; demanderApercu(); });
+  $('page-prec').addEventListener('click', () => changerPage(-1));
+  $('page-suiv').addEventListener('click', () => changerPage(1));
 
   $('filigraner').addEventListener('click', filigraner);
   $('tout-partager').addEventListener('click', () => partagerFichiers(etat.resultats.map(r => r.fichier)));
+  $('tout-enregistrer').addEventListener('click', toutEnregistrer);
   $('fermer-resultats').addEventListener('click', fermerResultats);
   $('resultats').addEventListener('click', e => { if (e.target === $('resultats')) fermerResultats(); });
 

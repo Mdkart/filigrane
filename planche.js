@@ -49,9 +49,12 @@ export function deplacerPage(sens) {
 
 const vignettesPages = new Map();  // « doc|index|quarts » → image (data URL)
 const vignettesDemandees = new Set();
+let glisse = null;         // page en cours de déplacement (voir brancherPlanche)
+let aRedessiner = false;
 let dernierAppui = 0;  // planche : heure du dernier appui sur une page
 
 export function afficherPlanche() {
+  if (glisse) { aRedessiner = true; return; }  // redessiner sous le doigt ferait perdre le geste
   const lot = lotAffiche();
   const planche = $('planche');
   if (!lot || !pret(lot)) { planche.replaceChildren(); return; }
@@ -77,6 +80,9 @@ export function afficherPlanche() {
       b.setAttribute('aria-pressed', String(choisie));
       const img = document.createElement('img');
       img.alt = '';
+      img.draggable = false;
+      b.dataset.doc = d.id;
+      b.dataset.index = i;
       if (vignettesPages.has(cle)) img.src = vignettesPages.get(cle);
       else if (!vignettesDemandees.has(cle)) {
         vignettesDemandees.add(cle);
@@ -132,4 +138,107 @@ export function choisirVue(vue) {
   if (vue === 'pages') etat.comparer = false;
   majInterface();
   demanderApercu();
+}
+
+// MARK: Glisser une page pour changer l'ordre (dans son document)
+
+/** Souris : glisser tout de suite. Doigt : maintenir d'abord (un geste rapide fait défiler la page). */
+export function brancherPlanche() {
+  const planche = $('planche');
+
+  planche.addEventListener('pointerdown', e => {
+    const b = e.target.closest('button[data-index]');
+    if (glisse || e.button !== 0 || !e.isPrimary || !b || b.classList.contains('retiree') || estRV(lotAffiche())) return;
+    glisse = { b, doc: Number(b.dataset.doc), index: Number(b.dataset.index), x: e.clientX, y: e.clientY,
+      x0: e.clientX, y0: e.clientY, actif: false, cible: null };
+    if (e.pointerType !== 'mouse') glisse.attente = setTimeout(commencer, 350);
+  });
+  addEventListener('pointermove', e => {
+    if (!glisse || !e.isPrimary) return;
+    glisse.x = e.clientX;
+    glisse.y = e.clientY;
+    if (glisse.actif) { suivre(); return; }
+    const loin = Math.hypot(e.clientX - glisse.x0, e.clientY - glisse.y0);
+    if (e.pointerType === 'mouse') { if (loin > 6) commencer(); } else if (loin > 8) terminer(false);
+  });
+  addEventListener('pointerup', e => { if (e.isPrimary) terminer(true); });
+  addEventListener('pointercancel', () => terminer(false));
+  addEventListener('keydown', e => { if (e.key === 'Escape') terminer(false); });
+  // doigt : la page ne défile pas pendant le déplacement, pas de menu au maintien
+  planche.addEventListener('touchmove', e => { if (glisse?.actif) e.preventDefault(); }, { passive: false });
+  planche.addEventListener('contextmenu', e => { if (glisse) e.preventDefault(); });
+  // le relâchement n'est pas un appui sur la page
+  planche.addEventListener('click', e => {
+    if (performance.now() - finGlisse < 300) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+}
+
+let finGlisse = -1000;
+
+function commencer() {
+  const g = glisse;
+  if (!g) return;
+  g.actif = true;
+  g.b.classList.add('glissee');
+  g.fantome = g.b.querySelector('img').cloneNode();
+  g.fantome.className = 'fantome';
+  document.body.append(g.fantome);
+  g.defilement = setInterval(defiler, 30);
+  suivre();
+}
+
+function suivre() {
+  const g = glisse;
+  g.fantome.style.setProperty('transform', `translate(${g.x}px, ${g.y}px) translate(-50%, -60%) rotate(2deg)`);
+  for (const b of document.querySelectorAll('#planche .avant-ici, #planche .apres-ici')) b.classList.remove('avant-ici', 'apres-ici');
+  g.cible = null;
+  const cadre = $('cadre-apercu').getBoundingClientRect();
+  if (g.x < cadre.left - 40 || g.x > cadre.right + 40 || g.y < cadre.top - 40 || g.y > cadre.bottom + 40) return;  // dehors : on annule
+  let mieux = Infinity;
+  for (const b of document.querySelectorAll(`#planche button[data-doc="${g.doc}"]:not(.retiree)`)) {
+    const r = b.getBoundingClientRect();
+    const dx = g.x - (r.left + r.width / 2), dy = g.y - (r.top + r.height / 2);
+    const d = Math.hypot(dx, 2 * dy);  // la même ligne d'abord
+    if (d < mieux) { mieux = d; g.cible = { b, index: Number(b.dataset.index), apres: dx > 0 }; }
+  }
+  if (g.cible && g.cible.index !== g.index) g.cible.b.classList.add(g.cible.apres ? 'apres-ici' : 'avant-ici');
+}
+
+/** Près du bord du cadre (ou de l'écran) : la planche défile. */
+function defiler() {
+  const g = glisse;
+  if (!g?.actif) return;
+  const cadre = $('cadre-apercu');
+  const interne = cadre.scrollHeight > cadre.clientHeight + 1;
+  const r = cadre.getBoundingClientRect();
+  const barre = document.querySelector('.barre-action').getBoundingClientRect().top;
+  const haut = Math.max(0, interne ? r.top : 0), bas = Math.min(barre, interne ? r.bottom : barre);
+  const pas = g.y < haut + 40 ? -10 : g.y > bas - 40 ? 10 : 0;
+  if (!pas) return;
+  (interne ? cadre : window).scrollBy(0, pas);
+  suivre();
+}
+
+function terminer(deposer) {
+  const g = glisse;
+  if (!g) return;
+  clearTimeout(g.attente);
+  clearInterval(g.defilement);
+  g.fantome?.remove();
+  g.b.classList.remove('glissee');
+  g.cible?.b.classList.remove('avant-ici', 'apres-ici');
+  glisse = null;
+  if (g.actif) finGlisse = performance.now();
+  if (deposer && g.actif && g.cible && g.cible.index !== g.index) {
+    aRedessiner = false;
+    etat.pageChoisie = { doc: g.doc, index: g.index };
+    modifierDoc(g.doc, d => {
+      const ordre = indices(d).filter(i => i !== g.index);
+      ordre.splice(ordre.indexOf(g.cible.index) + (g.cible.apres ? 1 : 0), 0, g.index);
+      d.choix = ordre.length === nbPages(d) && ordre.every((v, i) => v === i) ? null : ordre;
+    });
+  } else if (aRedessiner) {
+    aRedessiner = false;
+    setTimeout(afficherPlanche, 60);  // après le clic qui suit le relâchement
+  }
 }

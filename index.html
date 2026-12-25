@@ -164,6 +164,7 @@
       <h2 id="t-apercu" class="titre-action">
         <span>Aperçu</span>
         <span class="boutons-apercu">
+          <button type="button" class="lien" id="agrandir">Agrandir</button>
           <button type="button" class="lien" id="comparer" aria-pressed="false">Comparer</button>
         </span>
       </h2>
@@ -240,12 +241,25 @@
     <button type="button" class="principal" id="filigraner" disabled>Filigraner</button>
   </div>
 
+  <!-- la page filigranée en plein écran (zoom.js) -->
+  <dialog id="zoom" aria-label="Page filigranée agrandie">
+    <div class="zoom-barre">
+      <span id="zoom-num"></span>
+      <span class="calcul" id="zoom-calcul" hidden aria-hidden="true"></span>
+      <button type="button" id="zoom-moins" aria-label="Zoom arrière">−</button>
+      <button type="button" id="zoom-plus" aria-label="Zoom avant">+</button>
+      <button type="button" id="zoom-fermer" autofocus>Fermer</button>
+    </div>
+    <div class="zoom-cadre" id="zoom-cadre"><canvas id="zoom-page" role="img" aria-label="Page filigranée"></canvas></div>
+  </dialog>
+
   <dialog id="resultats" aria-labelledby="t-resultats">
     <div class="feuille">
       <h2 id="t-resultats">Fichiers prêts</h2>
       <ul class="liste carte" id="liste-resultats"></ul>
       <p class="note" id="note-resultats"></p>
       <button type="button" class="principal" id="tout-partager">Partager</button>
+      <button type="button" class="principal secondaire" id="tout-enregistrer" hidden>Tout enregistrer</button>
       <button type="button" class="lien fermer" id="fermer-resultats">Terminé</button>
     </div>
   </dialog>
