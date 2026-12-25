@@ -13,4 +13,5 @@ fournir la page ; le filigrane est calculé dans votre navigateur. Les règles d
 - taille du fichier limitée au besoin (par ex. moins de 2 Mo pour un site qui l'exige) ;
 - installable sur l'écran d'accueil de l'iPhone (Partager > Sur l'écran d'accueil), fonctionne hors connexion.
 
-Les PDF sont lus avec [pdf.js](https://mozilla.github.io/pdf.js/) (Mozilla), chargé depuis cdnjs au premier PDF.
+Les PDF sont lus avec [pdf.js](https://mozilla.github.io/pdf.js/) (Mozilla, licence Apache 2.0), hébergé avec la page : aucun
+autre site n'est appelé.

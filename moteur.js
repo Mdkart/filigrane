@@ -68,7 +68,8 @@ export function phrase(destinataire, motif, date) {
 
 // MARK: Documents
 
-const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/';
+// pdf.js (Mozilla) hébergé avec la page ; changer de version = nouveau dossier, ici et dans sw.js
+const PDFJS = new URL('./pdfjs-4.4.168/', import.meta.url).href;
 let pdfjs = null;
 
 async function chargerPdfjs() {
