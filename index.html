@@ -114,29 +114,31 @@
           <span>Motif</span>
           <input id="motif" list="liste-motifs" placeholder="ex. Dossier de location" autocomplete="off" enterkeyhint="done">
         </label>
-        <label class="ligne champ">
-          <span>Date</span>
-          <select id="choix-date">
-            <option value="aujourdhui">Aujourd’hui</option>
-            <option value="autre">Autre date…</option>
-            <option value="sans">Sans date</option>
-          </select>
-        </label>
+        <div class="ligne duo">
+          <label class="cellule">
+            <span>Date</span>
+            <select id="choix-date">
+              <option value="aujourdhui">Aujourd’hui</option>
+              <option value="autre">Autre date…</option>
+              <option value="sans">Sans date</option>
+            </select>
+          </label>
+          <label class="cellule">
+            <span>Taille</span>
+            <select id="taille">
+              <option value="0">Normale</option>
+              <option value="500">Moins de 500 Ko</option>
+              <option value="1024">Moins de 1 Mo</option>
+              <option value="2048">Moins de 2 Mo</option>
+              <option value="5120">Moins de 5 Mo</option>
+              <option value="10240">Moins de 10 Mo</option>
+              <option value="-1">Autre taille…</option>
+            </select>
+          </label>
+        </div>
         <label class="ligne champ" id="ligne-date" hidden>
           <span>Le</span>
           <input type="date" id="date" aria-label="Date affichée">
-        </label>
-        <label class="ligne champ">
-          <span>Taille</span>
-          <select id="taille">
-            <option value="0">Normale</option>
-            <option value="500">Moins de 500 Ko</option>
-            <option value="1024">Moins de 1 Mo</option>
-            <option value="2048">Moins de 2 Mo</option>
-            <option value="5120">Moins de 5 Mo</option>
-            <option value="10240">Moins de 10 Mo</option>
-            <option value="-1">Autre taille…</option>
-          </select>
         </label>
         <label class="ligne champ" id="ligne-cible" hidden>
           <span>Moins de</span>
@@ -147,6 +149,15 @@
       <datalist id="liste-motifs"></datalist>
       <p class="note" id="note-taille">Meilleure qualité.</p>
       <p class="note phrase" id="phrase"></p>
+    </section>
+
+    <section class="groupe zone-force" aria-labelledby="t-force">
+      <h2 id="t-force">Filigrane</h2>
+      <div class="segmente" id="force" role="radiogroup" aria-label="Force du filigrane">
+        <label><input type="radio" name="force" value="discret"><span>Discret</span></label>
+        <label><input type="radio" name="force" value="standard"><span>Standard</span></label>
+        <label><input type="radio" name="force" value="marque"><span>Marqué</span></label>
+      </div>
     </section>
 
     <section class="groupe zone-apercu" aria-labelledby="t-apercu">
@@ -185,13 +196,7 @@
       <p class="note" id="note-apercu"></p>
     </section>
 
-    <section class="groupe zone-reglages" aria-labelledby="t-reglages">
-      <h2 id="t-reglages">Filigrane</h2>
-      <div class="segmente" id="force" role="radiogroup" aria-label="Force du filigrane">
-        <label><input type="radio" name="force" value="discret"><span>Discret</span></label>
-        <label><input type="radio" name="force" value="standard"><span>Standard</span></label>
-        <label><input type="radio" name="force" value="marque"><span>Marqué</span></label>
-      </div>
+    <section class="groupe zone-reglages" aria-label="Couleur et réglages détaillés">
       <div class="carte">
         <details class="details" id="details">
           <summary class="ligne"><span>Couleur et réglages détaillés</span><span class="perso" id="perso">Personnalisé</span></summary>

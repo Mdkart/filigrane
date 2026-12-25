@@ -64,20 +64,23 @@ button, input, select { font: inherit; color: inherit; }
   max-width: 1100px; margin: 0 auto;
   display: grid; gap: 0 28px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "install" "accueil" "docs" "dest" "apercu" "reglages";  /* aperçu avant la force : on voit ce qu'elle change */
+  grid-template-areas: "install" "accueil" "docs" "dest" "force" "apercu" "reglages";  /* force et aperçu tiennent ensemble à l'écran */
 }
 .zone-install { grid-area: install; }
 .zone-docs { grid-area: docs; }
 .zone-dest { grid-area: dest; }
 .zone-apercu { grid-area: apercu; }
+.zone-force { grid-area: force; }
 .zone-reglages { grid-area: reglages; }
 .zone-accueil { grid-area: accueil; }
 
-@media (min-width: 900px) {
+/* deux colonnes dès l'iPad en portrait ; pas sur un iPhone couché (trop bas) */
+@media (min-width: 700px) and (min-height: 500px) {
   .grille {
-    grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
-    grid-template-areas: "install apercu" "docs apercu" "dest apercu" "reglages apercu" ". apercu";
-    grid-template-rows: repeat(4, auto) 1fr;  /* l'aperçu, plus haut, n'écarte pas les groupes de gauche */
+    gap: 0 clamp(18px, 2.4vw, 28px);
+    grid-template-columns: clamp(290px, 38%, 400px) minmax(0, 1fr);
+    grid-template-areas: "install apercu" "docs apercu" "dest apercu" "force apercu" "reglages apercu" ". apercu";
+    grid-template-rows: repeat(5, auto) 1fr;  /* l'aperçu, plus haut, n'écarte pas les groupes de gauche */
     align-items: start;
   }
   .zone-apercu { position: sticky; top: 16px; }
@@ -215,10 +218,20 @@ details.groupe[open] summary::after { transform: rotate(90deg); }
 .apercu canvas {
   display: block; max-width: 100%; height: auto; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18); background: #fff;
 }
-@media (min-width: 900px) {
-  .apercu { min-height: calc(100vh - 180px); }
-  .apercu canvas { max-height: calc(100vh - 230px); width: auto; }
-  .alerte:not([hidden]) + canvas { max-height: calc(100vh - 290px); }
+/* deux colonnes : l'aperçu tient en entier au-dessus de la barre Filigraner.
+   --hors = tout ce qui n'est pas le cadre (en-tête, titres, barre) ; --dedans = conseil ou étiquettes dans le cadre */
+@media (min-width: 700px) and (min-height: 500px) {
+  .zone-apercu { --hors: 250px; --dedans: 0px; --ecran: 100vh; }
+  @supports (height: 100dvh) { .zone-apercu { --ecran: 100dvh; } }
+  .zone-apercu:has(#note-apercu:not([hidden])) { --hors: 278px; }
+  .zone-apercu:has(#etiquettes:not([hidden])) { --dedans: 30px; }
+  .zone-apercu:has(#alerte:not([hidden])) { --dedans: 70px; }
+  .apercu { min-height: calc(var(--ecran) - var(--hors)); }
+  .apercu canvas { max-height: calc(var(--ecran) - var(--hors) - 28px - var(--dedans)); width: auto; }
+  /* planche : elle défile dans son cadre, les boutons Pivoter, Avant… restent visibles */
+  .zone-apercu:has(#planche:not([hidden])) .apercu {
+    min-height: 0; height: calc(var(--ecran) - 400px); overflow-y: auto; justify-content: flex-start;
+  }
 }
 /* conseil de lisibilité : au-dessus de la page, sans la cacher */
 .alerte {
@@ -345,7 +358,7 @@ body.survol .zone-docs .carte { box-shadow: 0 0 0 3px var(--accent); }
   flex: none; border: 0; border-radius: 14px; padding: 5px 12px; background: var(--champ); color: inherit;
   font-size: 14px; cursor: pointer; white-space: nowrap;
 }
-.recents button[aria-pressed=true] { background: var(--accent); color: var(--accent-texte); }
+.recents button[aria-pressed=true] { background-color: var(--accent); color: var(--accent-texte); }
 
 /* Aperçu : présentation, avant / après, planche des pages */
 .segmente.vue { margin: 0 0 10px; }
@@ -380,7 +393,8 @@ body.survol .zone-docs .carte { box-shadow: 0 0 0 3px var(--accent); }
 .planche button { touch-action: manipulation; }  /* deux appuis rapides : pas de zoom de Safari */
 
 /* Filigrane : styles tout prêts, réglages détaillés repliés */
-.zone-reglages .segmente { margin: 0 0 10px; }
+.zone-force .segmente { margin: 0; }
+.zone-reglages { margin-top: 10px; }
 .carte.espace { margin-top: 0; }
 .details > summary { list-style: none; cursor: pointer; }
 .details > summary::-webkit-details-marker { display: none; }
@@ -426,3 +440,40 @@ body.avec-docs .entete p { display: none; }
 body.avec-docs .entete { margin-top: 10px; }
 body.avec-docs .entete .logo { width: 32px; height: 32px; border-radius: 8px; }
 body.avec-docs .entete h1 { font-size: 22px; }
+
+/* une colonne (iPhone) : en-tête plus bas, le travail remonte */
+@media (max-width: 699px) {
+  body.avec-docs .entete { margin: 10px auto 0; gap: 8px; }
+  body.avec-docs .logo { width: 28px; height: 28px; border-radius: 7px; }
+  body.avec-docs .entete h1 { font-size: 20px; }
+  body.avec-docs .groupe { margin-top: 16px; }
+  body.avec-docs .zone-reglages { margin-top: 10px; }
+}
+
+/* Date et Taille côte à côte : libellé au-dessus, toute la case ouvre le menu */
+.duo { padding: 0; gap: 0; }
+.duo .cellule { flex: 1 1 50%; min-width: 0; position: relative; }
+.duo .cellule + .cellule { border-left: 0.5px solid var(--separateur); }
+.duo .cellule > span { position: absolute; top: 7px; left: 16px; font-size: 12px; color: var(--secondaire); pointer-events: none; }
+.duo select {
+  appearance: none; display: block; width: 100%; border: 0; background: transparent; color: var(--accent); cursor: pointer;
+  font-size: 17px; padding: 23px 8px 7px 16px; text-overflow: ellipsis;
+}
+.duo select:focus-visible { outline-offset: -3px; border-radius: var(--rayon); }
+
+/* Au doigt : zones de 44 px (le dessin ne change presque pas) */
+@media (pointer: coarse) {
+  .lien, .pastilles button { position: relative; }
+  .lien::after { content: ""; position: absolute; inset: -8px -6px; }
+  .pastilles button::after { content: ""; position: absolute; inset: -8px -5px; }
+  .recents { padding-top: 0; padding-bottom: 0; gap: 0; }
+  .recents button { min-height: 44px; border: solid transparent; border-width: 7px 3px; border-radius: 22px; background-clip: padding-box; }
+  .pages button { width: 44px; height: 44px; }
+  .outils-pages button, .actions-selection button, .petit-principal, .alerte button { min-height: 44px; }
+  .resultat a, .resultat button { padding: 11px 12px; }
+}
+
+/* iPad en portrait : le cadre suit la hauteur de la page ; iPhone couché : la page tient dans l'écran */
+@media (min-width: 700px) and (min-height: 500px) and (orientation: portrait) { .apercu { min-height: 0; } }
+@media (max-height: 499px) { .apercu canvas { max-height: calc(100vh - 100px); width: auto; } }
+.champ input:placeholder-shown { text-overflow: ellipsis; }

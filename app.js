@@ -15,6 +15,7 @@ import {
 import { pivoter, retirerOuRemettre, deplacerPage, afficherPlanche, choisirVue } from './planche.js';
 
 const tactile = matchMedia('(pointer: coarse)').matches;
+const mac = /Mac/.test(navigator.platform);
 const motifsPredefinis = ['Dossier de location', 'Ouverture de compte bancaire', 'Dossier de prêt',
   'Notaire', 'Assurance', 'Employeur', 'Administration'];
 
@@ -445,6 +446,36 @@ function brancher() {
     if (e.dataTransfer?.files?.length) ajouter(e.dataTransfer.files);
   });
 
+  // coller une image ou un fichier (⌘V / Ctrl+V) ; un texte copié avec une image reste un texte dans un champ
+  let collees = 0;
+  addEventListener('paste', e => {
+    const fichiers = [...(e.clipboardData?.files ?? [])];
+    if (!fichiers.length || etat.traitement) return;
+    if (e.target.matches?.('input') && e.clipboardData.types.includes('text/plain')) return;
+    e.preventDefault();
+    ajouter(fichiers.map(f => (f.name === 'image.png' ? new File([f], `image-collee-${++collees}.png`, { type: f.type }) : f)));
+  });
+
+  // clavier : ⌘↩ / Ctrl+Entrée = Filigraner ; ← → = page précédente / suivante de l'aperçu
+  addEventListener('keydown', e => {
+    if (e.repeat && e.key === 'Enter' || $('resultats').open) return;
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      if (!etat.traitement && !$('filigraner').disabled) filigraner();  // pendant le calcul, le bouton annule
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.target.matches?.('input, select')) return;
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !$('pages').hidden) {
+      e.preventDefault();
+      $(e.key === 'ArrowLeft' ? 'page-prec' : 'page-suiv').click();
+    }
+  });
+  if (!tactile) {
+    $('filigraner').title = mac ? '⌘↩' : 'Ctrl+Entrée';
+    $('page-prec').title = 'Page précédente (←)';
+    $('page-suiv').title = 'Page suivante (→)';
+  }
+
   // fichiers à produire
   $('selectionner').addEventListener('click', () => {
     if (etat.modeSelection) quitterSelection();
@@ -471,7 +502,7 @@ function brancher() {
   // envoi
   $('destinataire').addEventListener('input', () => { appliquerAssociation(); majInterface(); demanderApercu(); });
   $('motif').addEventListener('input', () => { majInterface(); demanderApercu(); });
-  $('destinataire').addEventListener('keydown', e => { if (e.key === 'Enter') $('motif').focus(); });
+  $('destinataire').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) $('motif').focus(); });
   $('motif').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
   $('date').addEventListener('change', () => { majInterface(); demanderApercu(); });
   $('choix-date').addEventListener('change', e => {

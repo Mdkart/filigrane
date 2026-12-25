@@ -152,7 +152,7 @@ export function afficherLots() {
   $('separer').hidden = !coches.some(d => lotDe(d.id).docs.length > 1);
   $('retirer').hidden = !coches.length;
   $('suggestion').hidden = !etat.suggestion || etat.modeSelection;
-  $('note-docs').textContent = !nbDocs ? 'PDF, photos (JPG, PNG, HEIC). Tu peux aussi glisser des fichiers ici.'
+  $('note-docs').textContent = !nbDocs ? `PDF, photos (JPG, PNG, HEIC).${matchMedia('(pointer: coarse)').matches ? '' : ' Tu peux aussi glisser des fichiers ici ou coller une image.'}`
     : etat.modeSelection ? 'Coche des documents, puis choisis une action.'
     : plusieurs && !etat.lots.some(l => l.docs.length > 1) ? 'Un PDF par document. Pour en réunir : Sélectionner, puis Réunir.'
     : plusieurs ? 'Touche un document pour le voir dans l’aperçu.' : '';
